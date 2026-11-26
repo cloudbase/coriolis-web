@@ -7,6 +7,10 @@ type ExtraOption = {
   types: Type[];
   requiredFields: string[];
   relistFields?: string[];
+  // Array fields whose selected values are filtered against the newly listed
+  // options after one of the `relistFields` is changed, or after the options
+  // are loaded for restored data.
+  relistDependentFields?: string[];
   requiredValues?: {
     field: string;
     values: string[];
