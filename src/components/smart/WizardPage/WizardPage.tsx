@@ -40,6 +40,7 @@ import networkStore from "@src/stores/NetworkStore";
 import notificationStore from "@src/stores/NotificationStore";
 import providerStore, {
   getFieldChangeOptions,
+  getStaleRelistDependentValues,
 } from "@src/stores/ProviderStore";
 import transferStore from "@src/stores/TransferStore";
 import scheduleStore from "@src/stores/ScheduleStore";
@@ -589,11 +590,59 @@ class WizardPage extends React.Component<Props, State> {
         useCache: useCache !== false,
         requiresWindowsImage: this.requiresWindowsImage,
       });
+      this.pruneStaleRelistDependentValues({
+        field,
+        type,
+        parentFieldName,
+        providerName: endpoint.type,
+      });
     } catch (err) {
       this.setState({ nextButtonDisabled: true });
     }
 
     wizardStore.fillWithDefaultValues(type, getSchema());
+  }
+
+  pruneStaleRelistDependentValues(opts: {
+    field?: Field;
+    type: "source" | "destination";
+    parentFieldName?: string;
+    providerName: ProviderTypes;
+  }) {
+    const { field, type, parentFieldName, providerName } = opts;
+    // Prune after this options call. A missing field means the options were
+    // loaded for restored data. If a newer options request is still loading,
+    // that request prunes.
+    const isLoadingNewerOptions =
+      type === "source"
+        ? providerStore.sourceOptionsSecondaryLoading
+        : providerStore.destinationOptionsSecondaryLoading;
+    if (isLoadingNewerOptions) {
+      return;
+    }
+    const data =
+      (type === "source"
+        ? wizardStore.data.sourceOptions
+        : wizardStore.data.destOptions) || {};
+    const prunedValues = getStaleRelistDependentValues({
+      providerName,
+      type,
+      fieldName: field ? parentFieldName || field.name : null,
+      schema:
+        type === "source"
+          ? providerStore.sourceSchema
+          : providerStore.destinationSchema,
+      getValue: fieldName => data[fieldName],
+    });
+    if (!prunedValues) {
+      return;
+    }
+    wizardStore.updateData(
+      type === "source"
+        ? { sourceOptions: { ...data, ...prunedValues } }
+        : { destOptions: { ...data, ...prunedValues } },
+    );
+    wizardStore.updateUrlState();
   }
 
   async loadDataForPage(page: WizardPageType) {
