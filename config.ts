@@ -71,6 +71,8 @@ const conf: Config = {
    * certain value (specified in values)
    * in order to make the options API call.
    * If `relistFields` is provided, the options call will be made if any of the relist fields are changed.
+   * If `relistDependentFields` is provided, the selected values of those array
+   * fields are filtered against the newly listed options.
    */
   extraOptionsApiCalls: [
     {
@@ -176,6 +178,7 @@ const conf: Config = {
       types: ["destination"],
       requiredFields: [],
       relistFields: ["project"],
+      relistDependentFields: ["security_groups"],
     },
   ],
 
