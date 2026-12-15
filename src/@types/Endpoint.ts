@@ -13,6 +13,7 @@ along with this program.  If not, see <http://www.gnu.org/licenses/>.
 */
 
 import type { Disk } from "./Instance";
+import type { MappingAdditionalProviderProperties } from "./Network";
 import type { ProviderTypes } from "./Providers";
 
 export type Validation = {
@@ -68,6 +69,7 @@ export type StorageMap = {
   source: Disk;
   target: StorageBackend;
   targetBusType?: string | null;
+  targetAdditionalProviderProperties?: MappingAdditionalProviderProperties | null;
 };
 
 export const EndpointUtils = {

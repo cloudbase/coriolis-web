@@ -30,14 +30,46 @@ export type Network = {
   port_keys?: string[];
 };
 
+// Provider-specific mapping properties (e.g. `nic_model` or `disk_bus`),
+// sent as the `additional_provider_properties` of a network / storage mapping.
+// The supported keys and values are defined by the destination provider.
+export type MappingAdditionalProviderProperties = { [prop: string]: any };
+
 export type NetworkMap = {
   sourceNic: Nic;
   targetNetwork: Network | null;
   targetSecurityGroups?: SecurityGroup[] | null;
   targetPortKey?: string | null;
+  targetAdditionalProviderProperties?: MappingAdditionalProviderProperties | null;
 };
 
 export const NetworkUtils = {
+  getNetworkMapDestination: (mapping: any): string | null => {
+    if (mapping == null) {
+      return null;
+    }
+    if (typeof mapping !== "object") {
+      return String(mapping);
+    }
+    const destination = mapping.destination ?? mapping.id;
+    return destination != null ? String(destination) : null;
+  },
+
+  getNetworkMapProperties: (
+    mapping: any,
+  ): MappingAdditionalProviderProperties | null => {
+    const properties = mapping?.additional_provider_properties;
+    if (
+      !properties ||
+      typeof properties !== "object" ||
+      Array.isArray(properties) ||
+      !Object.keys(properties).length
+    ) {
+      return null;
+    }
+    return { ...properties };
+  },
+
   getPortKeyNetworkId: (
     networks: Network[],
     id: string,

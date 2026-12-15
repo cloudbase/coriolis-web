@@ -54,6 +54,7 @@ import type {
 import { applyUserScriptsChange } from "@src/utils/UserScriptUtils";
 import {
   Network,
+  MappingAdditionalProviderProperties,
   NetworkMap,
   NetworkUtils,
   SecurityGroup,
@@ -188,6 +189,34 @@ class TransferItemModal extends React.Component<Props, State> {
     return this.props.instancesDetails.some(i => i.os_type === "windows");
   }
 
+  getExistingStorageMappingProperties(
+    type: "backend" | "disk",
+    sourceId: string | number | null | undefined,
+  ): MappingAdditionalProviderProperties | null {
+    if (sourceId == null) {
+      return null;
+    }
+    const currentStorage = this.props.transfer.storage_mappings;
+    const mappings: any[] =
+      (type === "backend"
+        ? currentStorage?.backend_mappings
+        : currentStorage?.disk_mappings) || [];
+    const fieldName = type === "backend" ? "source" : "disk_id";
+    const existingMapping = [...mappings]
+      .reverse()
+      .find(m => String(m[fieldName]) === String(sourceId));
+    const properties = existingMapping?.additional_provider_properties;
+    if (
+      !properties ||
+      typeof properties !== "object" ||
+      Array.isArray(properties) ||
+      !Object.keys(properties).length
+    ) {
+      return null;
+    }
+    return { ...properties };
+  }
+
   getStorageMap(storageBackends: StorageBackend[]): StorageMap[] {
     const storageMap: StorageMap[] = [];
     const currentStorage = this.props.transfer.storage_mappings;
@@ -280,21 +309,38 @@ class TransferItemModal extends React.Component<Props, State> {
         const updatedMapping = this.state.selectedNetworks.find(
           m => m.sourceNic.network_name === sourceNetworkName,
         );
+        const destNetObj: any = networkMap[sourceNetworkName];
+        // NOTE: the API replaces an updated network mapping as a whole, so
+        // keep the provider-specific properties of the existing mapping.
+        const existingProperties =
+          NetworkUtils.getNetworkMapProperties(destNetObj);
         if (updatedMapping) {
-          selectedNetworks.push(updatedMapping);
+          selectedNetworks.push(
+            existingProperties &&
+              updatedMapping.targetAdditionalProviderProperties == null
+              ? {
+                  ...updatedMapping,
+                  targetAdditionalProviderProperties: existingProperties,
+                }
+              : updatedMapping,
+          );
           return;
         }
 
         // add extra information to the current network mapping
-        const destNetObj: any = networkMap[sourceNetworkName];
         const portKeyInfo = NetworkUtils.getPortKeyNetworkId(
           this.props.networks,
-          destNetObj,
+          NetworkUtils.getNetworkMapDestination(destNetObj) || "",
         );
+        // NOTE: the `{ id, security_groups }` form holds a plain network ID,
+        // while the `destination` of the object form may hold a port key.
         const destNetId = String(
-          typeof destNetObj === "string" || !destNetObj || !destNetObj.id
-            ? portKeyInfo.id
-            : destNetObj.id,
+          destNetObj &&
+            typeof destNetObj === "object" &&
+            destNetObj.destination == null &&
+            destNetObj.id
+            ? destNetObj.id
+            : portKeyInfo.id,
         );
 
         const network =
@@ -310,6 +356,9 @@ class TransferItemModal extends React.Component<Props, State> {
           },
           targetNetwork: network,
         };
+        if (existingProperties) {
+          mapping.targetAdditionalProviderProperties = existingProperties;
+        }
         if (destNetObj.security_groups) {
           const destSecGroupsInfo = network?.security_groups || [];
           const secInfo = destNetObj.security_groups.map((s: SecurityGroup) => {
@@ -777,16 +826,27 @@ class TransferItemModal extends React.Component<Props, State> {
     const networkMap = this.state.selectedNetworks.filter(
       n => n.sourceNic.network_name !== changeObject.nic.network_name,
     );
+    const previousMapping = this.state.selectedNetworks.find(
+      n => n.sourceNic.network_name === changeObject.nic.network_name,
+    );
+    const existingProperties =
+      previousMapping?.targetAdditionalProviderProperties ??
+      NetworkUtils.getNetworkMapProperties(
+        (this.props.transfer.network_map as any)?.[
+          changeObject.nic.network_name
+        ],
+      );
+    const updatedMapping: NetworkMap = {
+      sourceNic: changeObject.nic,
+      targetNetwork: changeObject.network,
+      targetSecurityGroups: changeObject.securityGroups,
+      targetPortKey: changeObject.portKey,
+    };
+    if (existingProperties) {
+      updatedMapping.targetAdditionalProviderProperties = existingProperties;
+    }
     this.setState({
-      selectedNetworks: [
-        ...networkMap,
-        {
-          sourceNic: changeObject.nic,
-          targetNetwork: changeObject.network,
-          targetSecurityGroups: changeObject.securityGroups,
-          targetPortKey: changeObject.portKey,
-        },
-      ],
+      selectedNetworks: [...networkMap, updatedMapping],
     });
   }
 
@@ -809,6 +869,21 @@ class TransferItemModal extends React.Component<Props, State> {
           n.type !== mapping.type ||
           n.source[diskFieldName] !== mapping.source[diskFieldName],
       );
+      // NOTE: the API replaces an updated mapping as a whole, so keep the
+      // provider-specific properties of the existing mapping, if any.
+      if (mapping.targetAdditionalProviderProperties == null) {
+        const properties = this.getExistingStorageMappingProperties(
+          mapping.type,
+          mapping.source[diskFieldName],
+        );
+        if (properties) {
+          storageMap.push({
+            ...mapping,
+            targetAdditionalProviderProperties: properties,
+          });
+          return { storageMap };
+        }
+      }
       storageMap.push(mapping);
 
       return { storageMap };

@@ -219,4 +219,38 @@ describe("TransferItemModal", () => {
 
     expect(defaultProps.onReloadClick).toHaveBeenCalled();
   });
+
+  it("reads existing storage mapping properties", () => {
+    const transfer = {
+      ...TRANSFER_ITEM_DETAILS_MOCK,
+      storage_mappings: {
+        default: "default_value",
+        backend_mappings: [
+          {
+            source: "source_value",
+            destination: "destination_value",
+            additional_provider_properties: { disk_bus: "sata" },
+          },
+        ],
+        disk_mappings: [
+          {
+            disk_id: "disk_id_value",
+            destination: "destination_value",
+            additional_provider_properties: { disk_bus: "scsi" },
+          },
+        ],
+      },
+    };
+    const modal = new TransferItemModal({
+      ...defaultProps,
+      transfer,
+    } as any);
+
+    expect(
+      modal.getExistingStorageMappingProperties("backend", "source_value"),
+    ).toEqual({ disk_bus: "sata" });
+    expect(
+      modal.getExistingStorageMappingProperties("disk", "disk_id_value"),
+    ).toEqual({ disk_bus: "scsi" });
+  });
 });

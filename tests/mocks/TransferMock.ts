@@ -65,6 +65,8 @@ export const TRANSFER_MOCK: TransferItem = {
       },
     ],
   },
+  clone_disks: false,
+  skip_os_morphing: false,
 };
 
 export const TRANSFER_ITEM_DETAILS_MOCK: TransferItemDetails = {

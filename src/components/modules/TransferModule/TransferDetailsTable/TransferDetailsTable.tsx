@@ -398,11 +398,15 @@ class TransferDetailsTable extends React.Component<Props, State> {
         const destNetMapObj = destinationNetworkMap[nic.network_name];
         const portKeyInfo = NetworkUtils.getPortKeyNetworkId(
           this.props.networks || [],
-          destNetMapObj as any,
+          NetworkUtils.getNetworkMapDestination(destNetMapObj) || "",
         );
-        const destinationNetworkId = isNetworkMapSecurityGroups(destNetMapObj)
-          ? destNetMapObj.id
-          : portKeyInfo.id;
+        // NOTE: the `{ id, security_groups }` form holds a plain network ID,
+        // while the `destination` of the object form may hold a port key.
+        const destinationNetworkId =
+          isNetworkMapSecurityGroups(destNetMapObj) &&
+          (destNetMapObj as any).destination == null
+            ? destNetMapObj.id
+            : portKeyInfo.id;
         const destinationNetwork = this.props.networks?.find(
           n => n.id === destinationNetworkId,
         );

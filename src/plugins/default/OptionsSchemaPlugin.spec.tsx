@@ -194,3 +194,101 @@ describe("OptionsSchemaPlugin.getUserScripts", () => {
     ]);
   });
 });
+
+describe("OptionsSchemaPlugin mapping properties", () => {
+  let parser: ReturnType<typeof OptionsSchemaPlugin.for>;
+
+  beforeEach(() => {
+    parser = OptionsSchemaPlugin.for("default" as any);
+  });
+
+  it("serializes network mapping properties using the object format", () => {
+    const payload = parser.getNetworkMap([
+      {
+        sourceNic: {
+          id: "",
+          network_name: "source-net",
+          mac_address: "",
+          network_id: "",
+        },
+        targetNetwork: {
+          id: "target-net",
+          name: "target-net",
+        },
+        targetAdditionalProviderProperties: { nic_model: "virtio" },
+      } as any,
+    ]);
+
+    expect(payload).toEqual({
+      "source-net": {
+        destination: "target-net",
+        additional_provider_properties: { nic_model: "virtio" },
+      },
+    });
+  });
+
+  it("keeps network mapping properties alongside security groups", () => {
+    const payload = parser.getNetworkMap([
+      {
+        sourceNic: {
+          id: "",
+          network_name: "source-net",
+          mac_address: "",
+          network_id: "",
+        },
+        targetNetwork: {
+          id: "target-net",
+          name: "target-net",
+          security_groups: ["sg-1"],
+        },
+        targetSecurityGroups: [{ id: "sg-1", name: "sg-1" }],
+        targetAdditionalProviderProperties: { nic_model: "virtio" },
+      } as any,
+    ]);
+
+    expect(payload).toEqual({
+      "source-net": {
+        id: "target-net",
+        security_groups: ["sg-1"],
+        additional_provider_properties: { nic_model: "virtio" },
+      },
+    });
+  });
+
+  it("serializes storage mapping properties at both mapping levels", () => {
+    const payload = parser.getStorageMap(undefined, [
+      {
+        type: "backend",
+        source: {
+          id: undefined,
+          storage_backend_identifier: "source-backend",
+        },
+        target: { id: "target-backend-id", name: "target-backend" },
+        targetAdditionalProviderProperties: { disk_bus: "scsi" },
+      } as any,
+      {
+        type: "disk",
+        source: { id: "disk-1", storage_backend_identifier: undefined },
+        target: { id: "target-backend-id", name: "target-backend" },
+        targetAdditionalProviderProperties: { disk_bus: "sata" },
+      } as any,
+    ]);
+
+    expect(payload).toEqual({
+      backend_mappings: [
+        {
+          source: "source-backend",
+          destination: "target-backend",
+          additional_provider_properties: { disk_bus: "scsi" },
+        },
+      ],
+      disk_mappings: [
+        {
+          disk_id: "disk-1",
+          destination: "target-backend",
+          additional_provider_properties: { disk_bus: "sata" },
+        },
+      ],
+    });
+  });
+});
