@@ -29,6 +29,7 @@ import backendImage from "./images/backend.svg";
 import diskImage from "./images/disk.svg";
 import bigStorageImage from "./images/storage-big.svg";
 
+import { getMappingPropertiesLines } from "@src/@types/Network";
 import type { StorageBackend, StorageMap } from "@src/@types/Endpoint";
 
 const Wrapper = styled.div<any>`
@@ -107,6 +108,12 @@ const Dropdowns = styled.div<any>`
       margin-bottom: 0;
     }
   }
+`;
+const MappingProperties = styled.div<any>`
+  font-size: 12px;
+  color: ${ThemePalette.grayscale[5]};
+  margin-top: -12px;
+  word-break: break-word;
 `;
 const DefaultDropdowns = styled.div<any>`
   display: flex;
@@ -337,6 +344,9 @@ class WizardStorage extends React.Component<Props> {
                 s.type === type &&
                 String(s.source[diskFieldName]) === String(disk[diskFieldName]),
             );
+            const propertiesLines = getMappingPropertiesLines(
+              selectedStorageMapping?.targetAdditionalProviderProperties,
+            );
             const diskNameParsed = parseDiskName(disk[diskFieldName]);
             return (
               <StorageItem key={disk[diskFieldName]}>
@@ -367,6 +377,11 @@ class WizardStorage extends React.Component<Props> {
                         type,
                       })}
                       {/* {this.renderBusTypeDropdown(selectedStorageMapping)} */}
+                      {propertiesLines.length ? (
+                        <MappingProperties>
+                          {propertiesLines.join(", ")}
+                        </MappingProperties>
+                      ) : null}
                     </>
                   )}
                 </Dropdowns>

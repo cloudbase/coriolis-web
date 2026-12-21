@@ -37,4 +37,21 @@ describe("WizardNetworks", () => {
     const { getByText } = render(<WizardNetworks {...defaultProps} />);
     expect(getByText(NETWORK_MOCK.name)).toBeTruthy();
   });
+
+  it("displays the selected mapping properties", () => {
+    const { getByText } = render(
+      <WizardNetworks
+        {...defaultProps}
+        selectedNetworks={[
+          {
+            sourceNic: INSTANCE_MOCK.devices.nics[0],
+            targetNetwork: NETWORK_MOCK,
+            targetAdditionalProviderProperties: { nic_model: "virtio" },
+          },
+        ]}
+      />,
+    );
+
+    expect(getByText("nic_model: virtio")).toBeTruthy();
+  });
 });

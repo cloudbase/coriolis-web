@@ -181,4 +181,26 @@ describe("WizardStorage", () => {
       "my-very-long-disk-name",
     );
   });
+
+  it("displays the selected storage mapping properties", () => {
+    const { getByText } = render(
+      <WizardStorage
+        {...defaultProps}
+        instancesDetails={[instanceWith([diskMock({ id: "disk-1" })])]}
+        storageMap={[
+          {
+            type: "disk",
+            source: {
+              id: "disk-1",
+              storage_backend_identifier: "disk-storage-backend-identifier",
+            },
+            target: STORAGE_BACKEND_MOCK,
+            targetAdditionalProviderProperties: { disk_bus: "sata" },
+          } as any,
+        ]}
+      />,
+    );
+
+    expect(getByText("disk_bus: sata")).toBeTruthy();
+  });
 });

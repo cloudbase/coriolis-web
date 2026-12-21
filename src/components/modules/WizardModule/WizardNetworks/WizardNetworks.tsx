@@ -26,6 +26,7 @@ import arrowImage from "./images/arrow.svg";
 import bigNetworkImage from "./images/network-big.svg";
 import networkImage from "./images/network.svg";
 
+import { getMappingPropertiesLines } from "@src/@types/Network";
 import type { Network, NetworkMap, SecurityGroup } from "@src/@types/Network";
 
 const Wrapper = styled.div<any>`
@@ -109,6 +110,12 @@ const Dropdowns = styled.div<any>`
       margin-bottom: 0;
     }
   }
+`;
+const MappingProperties = styled.div<any>`
+  font-size: 12px;
+  color: ${ThemePalette.grayscale[5]};
+  margin-top: -12px;
+  word-break: break-word;
 `;
 export type WizardNetworksChangeObject = {
   nic: NicType;
@@ -320,6 +327,9 @@ class WizardNetworks extends React.Component<Props> {
           const selectedNetwork = this.props.selectedNetworks?.find(
             n => n.sourceNic.network_name === nic.network_name,
           );
+          const propertiesLines = getMappingPropertiesLines(
+            selectedNetwork?.targetAdditionalProviderProperties,
+          );
           return (
             <Nic key={nic.id}>
               <NetworkImage />
@@ -336,6 +346,11 @@ class WizardNetworks extends React.Component<Props> {
                 {this.renderNetworksDropdown(selectedNetwork, nic)}
                 {this.renderSecGroupsDropdown(selectedNetwork, nic)}
                 {/* {this.renderPortKeysDropdown(selectedNetwork, nic)} */}
+                {propertiesLines.length ? (
+                  <MappingProperties>
+                    {propertiesLines.join(", ")}
+                  </MappingProperties>
+                ) : null}
               </Dropdowns>
             </Nic>
           );

@@ -24,7 +24,11 @@ import {
   TransferNetworkMap,
 } from "@src/@types/MainItem";
 import { MinionPool } from "@src/@types/MinionPool";
-import { Network, NetworkUtils } from "@src/@types/Network";
+import {
+  Network,
+  NetworkUtils,
+  getMappingPropertiesLines,
+} from "@src/@types/Network";
 import { ThemePalette, ThemeProps } from "@src/components/Theme";
 import Arrow from "@src/components/ui/Arrow";
 
@@ -345,6 +349,11 @@ class TransferDetailsTable extends React.Component<Props, State> {
       ) {
         destinationBody = ["Waiting for migration to finish"];
       }
+      destinationBody = destinationBody.concat(
+        getMappingPropertiesLines(
+          NetworkUtils.getNetworkMapProperties(mappedDisk),
+        ),
+      );
 
       rows.push(
         this.renderRow({
@@ -457,6 +466,11 @@ class TransferDetailsTable extends React.Component<Props, State> {
         ) {
           destinationBody = ["Waiting for migration to finish"];
         }
+        destinationBody = destinationBody.concat(
+          getMappingPropertiesLines(
+            NetworkUtils.getNetworkMapProperties(destNetMapObj),
+          ),
+        );
 
         rows.push(
           this.renderRow({

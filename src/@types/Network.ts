@@ -35,6 +35,19 @@ export type Network = {
 // The supported keys and values are defined by the destination provider.
 export type MappingAdditionalProviderProperties = { [prop: string]: any };
 
+// Returns the `key: value` lines used to display a mapping's properties.
+export const getMappingPropertiesLines = (
+  properties: MappingAdditionalProviderProperties | null | undefined,
+): string[] =>
+  Object.entries(properties || {}).map(
+    ([key, value]) =>
+      `${key}: ${
+        value !== null && typeof value === "object"
+          ? JSON.stringify(value)
+          : String(value)
+      }`,
+  );
+
 export type NetworkMap = {
   sourceNic: Nic;
   targetNetwork: Network | null;
