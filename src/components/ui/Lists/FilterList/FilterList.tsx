@@ -68,6 +68,8 @@ type Props = {
   itemsPerPageOptions?: number[];
   initialItemsPerPage?: number;
   resetKey?: string | null;
+  // Changing this clears only the selection, keeping the search, filter and page.
+  selectionResetKey?: number;
 };
 type State = {
   items: any[];
@@ -110,9 +112,12 @@ class FilterList extends React.Component<Props, State> {
     }
 
     const items = this.filterItems(props.items);
-    const selectedItems = this.state.selectedItems.filter(selectedItem =>
-      props.items.find(i => i.id === selectedItem.id),
-    );
+    const selectedItems =
+      props.selectionResetKey !== this.props.selectionResetKey
+        ? []
+        : this.state.selectedItems.filter(selectedItem =>
+            props.items.find(i => i.id === selectedItem.id),
+          );
     const selectionChanged =
       selectedItems.length !== this.state.selectedItems.length;
 
