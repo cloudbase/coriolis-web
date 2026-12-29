@@ -53,6 +53,7 @@ type Props = {
 };
 
 type State = {
+  selectionResetKey: number;
   modalIsOpen: boolean;
   selectedMinionPools: MinionPool[];
   showChooseMinionEndpointModal: boolean;
@@ -66,6 +67,7 @@ type State = {
 @observer
 class MinionPoolsPage extends React.Component<Props, State> {
   state: State = {
+    selectionResetKey: 0,
     modalIsOpen: false,
     selectedMinionPools: [],
     showChooseMinionEndpointModal: false,
@@ -165,12 +167,19 @@ class MinionPoolsPage extends React.Component<Props, State> {
     return true;
   }
 
+  resetSelection() {
+    this.setState(prevState => ({
+      selectionResetKey: prevState.selectionResetKey + 1,
+    }));
+  }
+
   deleteSelectedMinionPools() {
     const pools = this.getMinionsThatCanBe("deleted");
     pools.forEach(pool => {
       minionPoolStore.deleteMinionPool(pool.id);
     });
     this.setState({ showDeletePoolsModal: false });
+    this.resetSelection();
   }
 
   handleProjectChange() {
@@ -253,6 +262,7 @@ class MinionPoolsPage extends React.Component<Props, State> {
 
     const plural = pools.length === 1 ? "" : "s";
     notificationStore.alert(`Allocating minion pool${plural}...`);
+    this.resetSelection();
     await Promise.all(
       pools.map(minionPool =>
         minionPoolStore.runAction(minionPool.id, "allocate"),
@@ -274,6 +284,7 @@ class MinionPoolsPage extends React.Component<Props, State> {
     const pools = this.getMinionsThatCanBe("deallocated");
     const plural = pools.length === 1 ? "" : "s";
     notificationStore.alert(`Deallocating minion pool${plural}...`);
+    this.resetSelection();
     await Promise.all(
       pools.map(minionPool =>
         minionPoolStore.runAction(minionPool.id, "deallocate", { force }),
@@ -286,6 +297,7 @@ class MinionPoolsPage extends React.Component<Props, State> {
     const pools = this.getMinionsThatCanBe("refreshed");
     const plural = pools.length === 1 ? "" : "s";
     notificationStore.alert(`Refreshing minion pool${plural}...`);
+    this.resetSelection();
     await Promise.all(
       pools.map(minionPool =>
         minionPoolStore.runAction(minionPool.id, "refresh"),
@@ -344,6 +356,7 @@ class MinionPoolsPage extends React.Component<Props, State> {
           listComponent={
             <FilterList
               resetKey={userStore.loggedUser?.project?.id}
+              selectionResetKey={this.state.selectionResetKey}
               filterItems={this.getFilterItems()}
               selectionLabel="minion pool"
               loading={minionPoolStore.loadingMinionPools}

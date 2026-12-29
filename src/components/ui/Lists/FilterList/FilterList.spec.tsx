@@ -340,6 +340,134 @@ describe("FilterList", () => {
     });
   });
 
+  describe("selection reset", () => {
+    const MANY = Array.from({ length: 60 }, (_, i) => ({
+      id: `item-${i}`,
+      label: `Item ${i}`,
+    }));
+
+    const ResetWrap = (props: {
+      items?: any[];
+      selectionResetKey: number;
+      onSelectedItemsChange?: (items: any[]) => void;
+    }) => (
+      <FilterList
+        items={props.items ?? MANY}
+        filterItems={FILTER_ITEMS}
+        itemFilterFunction={itemFilterFunction}
+        dropdownActions={[{ label: "Execute", action: () => {} }]}
+        loading={false}
+        onReloadButtonClick={() => {}}
+        onItemClick={() => {}}
+        selectionLabel="test item"
+        renderItemComponent={({ key, item, selected, onSelectedChange }) => (
+          <MainListItem key={key}>
+            <input
+              type="checkbox"
+              checked={selected}
+              onChange={e => onSelectedChange(e.currentTarget.checked)}
+            />
+            {item.label}
+          </MainListItem>
+        )}
+        onSelectedItemsChange={props.onSelectedItemsChange}
+        initialItemsPerPage={5}
+        selectionResetKey={props.selectionResetKey}
+      />
+    );
+
+    const rowCheckboxes = () =>
+      Array.from(TestUtils.selectAll("FilterListspec__MainListItem-")).map(
+        item => item.querySelector("input") as HTMLInputElement,
+      );
+    const checkedRows = () => rowCheckboxes().filter(c => c.checked);
+    const selectAll = () => TestUtils.select("Checkbox__Wrapper")!;
+    const selectionText = () =>
+      TestUtils.select("MainListFilter__SelectionText")?.textContent;
+    const searchInput = () =>
+      TestUtils.selectInput(
+        "TextInput__Input",
+        TestUtils.select("SearchInput__Wrapper")!,
+      )!;
+    const pageLabel = () =>
+      TestUtils.select("NumberedPagination__PageNumber")?.textContent;
+
+    it("clears the selected rows and the selection counter", () => {
+      const onSelectedItemsChange = jest.fn();
+      const { rerender } = render(
+        <ResetWrap
+          selectionResetKey={0}
+          onSelectedItemsChange={onSelectedItemsChange}
+        />,
+      );
+      fireEvent.click(rowCheckboxes()[0]);
+      fireEvent.click(rowCheckboxes()[1]);
+      expect(checkedRows()).toHaveLength(2);
+      expect(selectionText()).toBe("2 of 5\u00a0test item(s) selected");
+
+      rerender(
+        <ResetWrap
+          selectionResetKey={1}
+          onSelectedItemsChange={onSelectedItemsChange}
+        />,
+      );
+
+      expect(checkedRows()).toHaveLength(0);
+      expect(selectionText()).toBeUndefined();
+      expect(onSelectedItemsChange).toHaveBeenLastCalledWith([]);
+    });
+
+    it("unchecks the select all checkbox", () => {
+      const { rerender } = render(<ResetWrap selectionResetKey={0} />);
+      fireEvent.click(selectAll());
+      expect(checkedRows()).toHaveLength(5);
+
+      rerender(<ResetWrap selectionResetKey={1} />);
+
+      expect(checkedRows()).toHaveLength(0);
+
+      // Had it remained checked, this click would only uncheck it.
+      fireEvent.click(selectAll());
+      expect(checkedRows()).toHaveLength(5);
+    });
+
+    it("keeps the search, filter and page", () => {
+      const { rerender } = render(<ResetWrap selectionResetKey={0} />);
+      fireEvent.click(TestUtils.selectAll("MainListFilter__FilterItem")[1]);
+      userEvent.type(searchInput(), "Item");
+      fireEvent.click(
+        Array.from(document.querySelectorAll("button")).find(
+          b => b.textContent === "Next",
+        )!,
+      );
+      fireEvent.click(rowCheckboxes()[0]);
+      expect(pageLabel()).toBe("Page 2 of 3");
+      expect(checkedRows()).toHaveLength(1);
+
+      rerender(<ResetWrap selectionResetKey={1} />);
+
+      expect(checkedRows()).toHaveLength(0);
+      expect(searchInput()).toHaveProperty("value", "Item");
+      // Without the filter there would be 12 pages.
+      expect(pageLabel()).toBe("Page 2 of 3");
+    });
+
+    it("keeps the selection when a poll lands with the same key", () => {
+      const { rerender } = render(<ResetWrap selectionResetKey={1} />);
+      fireEvent.click(rowCheckboxes()[0]);
+
+      rerender(
+        <ResetWrap
+          selectionResetKey={1}
+          items={[...MANY, { id: "item-60", label: "Item 60" }]}
+        />,
+      );
+
+      expect(checkedRows()).toHaveLength(1);
+      expect(selectionText()).toBe("1 of 5\u00a0test item(s) selected");
+    });
+  });
+
   it("selects items", async () => {
     const onSelectedItemsChange = jest.fn();
     render(FilterListWrap({ onSelectedItemsChange }));

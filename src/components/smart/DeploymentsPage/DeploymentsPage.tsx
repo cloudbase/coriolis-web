@@ -39,6 +39,7 @@ import deploymentLargeImage from "./images/deployment-large.svg";
 const Wrapper = styled.div<any>``;
 
 type State = {
+  selectionResetKey: number;
   selectedDeployments: DeploymentItem[];
   modalIsOpen: boolean;
   showDeleteDeploymentModal: boolean;
@@ -53,6 +54,7 @@ type Props = {
 @observer
 class DeploymentsPage extends React.Component<Props, State> {
   state: State = {
+    selectionResetKey: 0,
     showDeleteDeploymentModal: false,
     showCancelDeploymentModal: false,
     showRecreateDeploymentsModal: false,
@@ -131,11 +133,18 @@ class DeploymentsPage extends React.Component<Props, State> {
     }
   }
 
+  resetSelection() {
+    this.setState(prevState => ({
+      selectionResetKey: prevState.selectionResetKey + 1,
+    }));
+  }
+
   deleteSelectedDeployments() {
     this.state.selectedDeployments.forEach(deployment => {
       deploymentStore.delete(deployment.id);
     });
     this.setState({ showDeleteDeploymentModal: false });
+    this.resetSelection();
   }
 
   cancelSelectedDeployments() {
@@ -147,14 +156,17 @@ class DeploymentsPage extends React.Component<Props, State> {
     });
     notificationStore.alert("Canceling deployments");
     this.setState({ showCancelDeploymentModal: false });
+    this.resetSelection();
   }
 
   async recreateDeployments() {
     notificationStore.alert("Recreating deployments");
+    const { selectedDeployments } = this.state;
     this.setState({ showRecreateDeploymentsModal: false });
+    this.resetSelection();
 
     await Promise.all(
-      this.state.selectedDeployments.map(async deployment => {
+      selectedDeployments.map(async deployment => {
         if (deployment.transfer_id) {
           await deploymentStore.deployTransfer({
             transferId: deployment.transfer_id,
@@ -291,6 +303,7 @@ class DeploymentsPage extends React.Component<Props, State> {
           listComponent={
             <FilterList
               resetKey={userStore.loggedUser?.project?.id}
+              selectionResetKey={this.state.selectionResetKey}
               filterItems={this.getFilterItems()}
               selectionLabel="deployment"
               loading={deploymentStore.loading}
