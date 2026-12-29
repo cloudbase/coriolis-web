@@ -45,6 +45,7 @@ import endpointImage from "./images/endpoint-large.svg";
 const Wrapper = styled.div<any>``;
 
 type State = {
+  selectionResetKey: number;
   selectedEndpoints: EndpointType[];
   showChooseProviderModal: boolean;
   showEndpointModal: boolean;
@@ -65,6 +66,7 @@ type Props = {
 @observer
 class EndpointsPage extends React.Component<Props, State> {
   state: State = {
+    selectionResetKey: 0,
     showChooseProviderModal: false,
     showEndpointModal: false,
     providerType: null,
@@ -148,6 +150,12 @@ class EndpointsPage extends React.Component<Props, State> {
     this.props.onNavigate(`/endpoints/${item.id}`);
   }
 
+  resetSelection() {
+    this.setState(prevState => ({
+      selectionResetKey: prevState.selectionResetKey + 1,
+    }));
+  }
+
   async duplicate(projectId: string) {
     this.setState({ modalIsOpen: false, duplicating: true });
 
@@ -157,6 +165,7 @@ class EndpointsPage extends React.Component<Props, State> {
     const endpoints = endpointStore.endpoints.filter(e =>
       this.state.selectedEndpoints.find(se => se.id === e.id),
     );
+    this.resetSelection();
 
     await endpointStore.duplicate({
       shouldSwitchProject,
@@ -175,6 +184,7 @@ class EndpointsPage extends React.Component<Props, State> {
       endpointStore.delete(endpoint);
     });
     this.setState({ showDeleteEndpointsModal: false });
+    this.resetSelection();
   }
 
   handleEmptyListButtonClick() {
@@ -235,11 +245,14 @@ class EndpointsPage extends React.Component<Props, State> {
     });
   }
 
-  handleExportToJson() {
-    if (this.state.selectedEndpoints.length === 1) {
-      endpointStore.exportToJson(this.state.selectedEndpoints[0]);
+  async handleExportToJson() {
+    const { selectedEndpoints } = this.state;
+    this.resetSelection();
+
+    if (selectedEndpoints.length === 1) {
+      await endpointStore.exportToJson(selectedEndpoints[0]);
     } else {
-      endpointStore.exportToZip(this.state.selectedEndpoints);
+      await endpointStore.exportToZip(selectedEndpoints);
     }
   }
 
@@ -334,6 +347,7 @@ class EndpointsPage extends React.Component<Props, State> {
           listComponent={
             <FilterList
               resetKey={userStore.loggedUser?.project?.id}
+              selectionResetKey={this.state.selectionResetKey}
               filterItems={this.getFilterItems()}
               selectionLabel="endpoint"
               loading={endpointStore.loading}

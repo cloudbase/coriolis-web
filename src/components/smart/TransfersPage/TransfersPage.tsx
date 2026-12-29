@@ -51,6 +51,7 @@ const Wrapper = styled.div<any>``;
 const SCHEDULE_POLL_TIMEOUT = 10000;
 
 type State = {
+  selectionResetKey: number;
   modalIsOpen: boolean;
   selectedTransfers: TransferItem[];
   showCancelExecutionModal: boolean;
@@ -67,6 +68,7 @@ type Props = {
 @observer
 class TransfersPage extends React.Component<Props, State> {
   state: State = {
+    selectionResetKey: 0,
     modalIsOpen: false,
     selectedTransfers: [],
     showCancelExecutionModal: false,
@@ -148,6 +150,12 @@ class TransfersPage extends React.Component<Props, State> {
     this.paginatedTransferIds = paginatedTransfers.map(r => r.id);
   }
 
+  resetSelection() {
+    this.setState(prevState => ({
+      selectionResetKey: prevState.selectionResetKey + 1,
+    }));
+  }
+
   executeSelectedTransfers(fields: Field[]) {
     this.state.selectedTransfers.forEach(transfer => {
       const actualTransfer = transferStore.transfers.find(
@@ -158,12 +166,14 @@ class TransfersPage extends React.Component<Props, State> {
       }
     });
     notificationStore.alert("Executing selected transfers");
+    this.resetSelection();
     this.setState({ showExecutionOptionsModal: false });
   }
 
   deploySelectedTransfers(fields: Field[], uploadedScripts: InstanceScript[]) {
     notificationStore.alert("Creating deployments from selected transfers");
     this.deploy(fields, uploadedScripts);
+    this.resetSelection();
     this.setState({ showCreateDeploymentsModal: false, modalIsOpen: false });
   }
 
@@ -204,6 +214,7 @@ class TransfersPage extends React.Component<Props, State> {
       showDeleteDisksModal: false,
       showDeleteTransfersModal: false,
     });
+    this.resetSelection();
     notificationStore.alert("Deleting selected transfers' disks");
   }
 
@@ -220,6 +231,7 @@ class TransfersPage extends React.Component<Props, State> {
       }
     });
     this.setState({ showCancelExecutionModal: false });
+    this.resetSelection();
   }
 
   isExecuteEnabled(transfer?: TransferItem | null): boolean {
@@ -247,6 +259,7 @@ class TransfersPage extends React.Component<Props, State> {
       transferStore.delete(transfer.id);
     });
     this.setState({ showDeleteTransfersModal: false });
+    this.resetSelection();
   }
 
   handleEmptyListButtonClick() {
@@ -445,6 +458,7 @@ class TransfersPage extends React.Component<Props, State> {
           listComponent={
             <FilterList
               resetKey={userStore.loggedUser?.project?.id}
+              selectionResetKey={this.state.selectionResetKey}
               filterItems={this.getFilterItems()}
               selectionLabel="transfer"
               loading={transferStore.loading}

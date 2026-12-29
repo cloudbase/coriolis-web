@@ -56,6 +56,7 @@ const ErrorMessage = styled.div`
 `;
 
 type State = {
+  selectionResetKey: number;
   modalIsOpen: boolean;
   showNewServerModal: boolean;
   selectedServers: number[];
@@ -69,6 +70,7 @@ type Props = {
 @observer
 class MetalHubServersPage extends React.Component<Props, State> {
   state: State = {
+    selectionResetKey: 0,
     modalIsOpen: false,
     showNewServerModal: false,
     selectedServers: [],
@@ -125,10 +127,18 @@ class MetalHubServersPage extends React.Component<Props, State> {
     metalHubStore.getServers({ showLoading: true });
   }
 
+  resetSelection() {
+    this.setState(prevState => ({
+      selectionResetKey: prevState.selectionResetKey + 1,
+    }));
+  }
+
   async removeSelectedServers() {
+    const { selectedServers } = this.state;
     this.setState({ showConfirmRemove: false });
+    this.resetSelection();
     await Promise.all(
-      this.state.selectedServers.map(async serverId => {
+      selectedServers.map(async serverId => {
         await metalHubStore.deleteServer(serverId);
       }),
     );
@@ -136,8 +146,10 @@ class MetalHubServersPage extends React.Component<Props, State> {
   }
 
   async refreshServers() {
+    const { selectedServers } = this.state;
+    this.resetSelection();
     await Promise.all(
-      this.state.selectedServers.map(async serverId => {
+      selectedServers.map(async serverId => {
         await metalHubStore.refreshServer(serverId);
       }),
     );
@@ -147,6 +159,7 @@ class MetalHubServersPage extends React.Component<Props, State> {
   async create(type: "replica" | "migration") {
     notificationStore.alert(`Preparing ${type}...`, "info");
     const { selectedServers } = this.state;
+    this.resetSelection();
     const endpoint = await metalHubStore.getMetalHubEndpoint();
 
     // Remove the instances from cache so that the wizard has the latest data before it's shown
@@ -271,6 +284,7 @@ class MetalHubServersPage extends React.Component<Props, State> {
           listComponent={
             <FilterList
               resetKey={userStore.loggedUser?.project?.id}
+              selectionResetKey={this.state.selectionResetKey}
               filterItems={[
                 { label: "All", value: "all" },
                 { label: "Active", value: "active" },
