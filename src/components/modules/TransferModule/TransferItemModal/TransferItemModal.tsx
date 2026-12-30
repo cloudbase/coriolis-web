@@ -272,6 +272,10 @@ class TransferItemModal extends React.Component<Props, State> {
         if (mapping.targetBusType !== undefined) {
           existingMapping.targetBusType = mapping.targetBusType;
         }
+        if (mapping.targetAdditionalProviderProperties !== undefined) {
+          existingMapping.targetAdditionalProviderProperties =
+            mapping.targetAdditionalProviderProperties;
+        }
       } else {
         storageMap.push(mapping);
       }
@@ -834,12 +838,14 @@ class TransferItemModal extends React.Component<Props, State> {
       n => n.sourceNic.network_name === changeObject.nic.network_name,
     );
     const existingProperties =
-      previousMapping?.targetAdditionalProviderProperties ??
-      NetworkUtils.getNetworkMapProperties(
-        (this.props.transfer.network_map as any)?.[
-          changeObject.nic.network_name
-        ],
-      );
+      changeObject.additionalProviderProperties !== undefined
+        ? changeObject.additionalProviderProperties
+        : (previousMapping?.targetAdditionalProviderProperties ??
+          NetworkUtils.getNetworkMapProperties(
+            (this.props.transfer.network_map as any)?.[
+              changeObject.nic.network_name
+            ],
+          ));
     const updatedMapping: NetworkMap = {
       sourceNic: changeObject.nic,
       targetNetwork: changeObject.network,
@@ -1026,6 +1032,7 @@ class TransferItemModal extends React.Component<Props, State> {
         onChange={mapping => {
           this.handleStorageChange(mapping);
         }}
+        propertyFields={providerStore.storageMappingPropertyFields}
         style={{ padding: "32px 32px 0 32px", width: "calc(100% - 64px)" }}
         titleWidth={this.state.width === "normal" ? 160 : 320}
         onScrollableRef={ref => {
@@ -1045,6 +1052,8 @@ class TransferItemModal extends React.Component<Props, State> {
         onChange={change => {
           this.handleNetworkChange(change);
         }}
+        propertyFields={providerStore.networkMappingPropertyFields}
+        layout="modal"
         selectedNetworks={this.getSelectedNetworks()}
         style={{ padding: "32px 32px 0 32px", width: "calc(100% - 64px)" }}
         titleWidth={this.state.width === "normal" ? 160 : 320}

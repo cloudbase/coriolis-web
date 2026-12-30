@@ -24,6 +24,8 @@ import WizardStorage from "./";
 
 import type { Disk, Instance } from "@src/@types/Instance";
 
+jest.mock("@src/plugins/default/ContentPlugin", () => jest.fn(() => null));
+
 const CONNECTED_TO = `Connected to ${
   INSTANCE_MOCK.name
 } (${InstanceUtils.shortenId(INSTANCE_MOCK.instance_name!)})`;

@@ -20,6 +20,8 @@ import { NETWORK_MOCK } from "@tests/mocks/NetworksMock";
 
 import WizardNetworks from "./";
 
+jest.mock("@src/plugins/default/ContentPlugin", () => jest.fn(() => null));
+
 describe("WizardNetworks", () => {
   let defaultProps: WizardNetworks["props"];
 

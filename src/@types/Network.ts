@@ -35,6 +35,35 @@ export type Network = {
 // The supported keys and values are defined by the destination provider.
 export type MappingAdditionalProviderProperties = { [prop: string]: any };
 
+// A mapping property which users can select, along with its allowed values.
+export type MappingPropertyField = { name: string; values: string[] };
+
+// Returns the selectable properties described by a destination provider's
+// storage / network mapping properties schema. Only the properties with a
+// list of allowed values are selectable.
+export const getMappingPropertyFields = (
+  schema: any,
+): MappingPropertyField[] => {
+  let parsedSchema = schema;
+  if (typeof parsedSchema === "string") {
+    try {
+      parsedSchema = JSON.parse(parsedSchema);
+    } catch (err) {
+      return [];
+    }
+  }
+  const properties = parsedSchema?.properties;
+  if (!properties || typeof properties !== "object") {
+    return [];
+  }
+  return Object.keys(properties)
+    .filter(name => Array.isArray(properties[name]?.enum))
+    .map(name => ({
+      name,
+      values: properties[name].enum.map((value: any) => String(value)),
+    }));
+};
+
 // Returns the `key: value` lines used to display a mapping's properties.
 export const getMappingPropertiesLines = (
   properties: MappingAdditionalProviderProperties | null | undefined,

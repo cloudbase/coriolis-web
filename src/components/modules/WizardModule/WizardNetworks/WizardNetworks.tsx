@@ -26,8 +26,16 @@ import arrowImage from "./images/arrow.svg";
 import bigNetworkImage from "./images/network-big.svg";
 import networkImage from "./images/network.svg";
 
-import { getMappingPropertiesLines } from "@src/@types/Network";
-import type { Network, NetworkMap, SecurityGroup } from "@src/@types/Network";
+import MappingPropertiesFields, {
+  MappingPropertiesToggle,
+} from "@src/components/modules/WizardModule/MappingPropertiesFields";
+import type {
+  MappingAdditionalProviderProperties,
+  MappingPropertyField,
+  Network,
+  NetworkMap,
+  SecurityGroup,
+} from "@src/@types/Network";
 
 const Wrapper = styled.div<any>`
   width: 100%;
@@ -111,17 +119,12 @@ const Dropdowns = styled.div<any>`
     }
   }
 `;
-const MappingProperties = styled.div<any>`
-  font-size: 12px;
-  color: ${ThemePalette.grayscale[5]};
-  margin-top: -12px;
-  word-break: break-word;
-`;
 export type WizardNetworksChangeObject = {
   nic: NicType;
   network: Network;
   securityGroups?: SecurityGroup[];
   portKey?: string | null;
+  additionalProviderProperties?: MappingAdditionalProviderProperties | null;
 };
 type Props = {
   loading: boolean;
@@ -130,11 +133,49 @@ type Props = {
   instancesDetails: Instance[];
   selectedNetworks?: NetworkMap[] | null;
   onChange: (changeObject: WizardNetworksChangeObject) => void;
+  // The network mapping properties supported by the destination provider.
+  propertyFields?: MappingPropertyField[];
+  layout?: "modal" | "page";
   style?: any;
   titleWidth?: number;
 };
+type State = {
+  // `null` until the user toggles the mode, in which case the "Advanced"
+  // mode is used only if some mappings already have properties.
+  advanced: boolean | null;
+};
 @observer
-class WizardNetworks extends React.Component<Props> {
+class WizardNetworks extends React.Component<Props, State> {
+  state: State = {
+    advanced: null,
+  };
+
+  hasMappingProperties() {
+    return Boolean(
+      this.props.selectedNetworks?.some(
+        m => Object.keys(m.targetAdditionalProviderProperties || {}).length,
+      ),
+    );
+  }
+
+  isAdvanced() {
+    return this.state.advanced ?? this.hasMappingProperties();
+  }
+
+  renderPropertiesToggle() {
+    if (!this.props.propertyFields?.length && !this.hasMappingProperties()) {
+      return null;
+    }
+    return (
+      <MappingPropertiesToggle
+        advanced={this.isAdvanced()}
+        onChange={advanced => {
+          this.setState({ advanced });
+        }}
+      />
+    );
+  }
+
   isLoading() {
     return this.props.loadingInstancesDetails;
   }
@@ -175,7 +216,12 @@ class WizardNetworks extends React.Component<Props> {
         selectedItem={selectedNetwork?.targetNetwork || null}
         items={this.props.networks}
         onChange={(network: Network) => {
-          this.props.onChange({ nic, network });
+          this.props.onChange({
+            nic,
+            network,
+            additionalProviderProperties:
+              selectedNetwork?.targetAdditionalProviderProperties,
+          });
         }}
         labelField="name"
         valueField="id"
@@ -193,7 +239,12 @@ class WizardNetworks extends React.Component<Props> {
         labelField="name"
         valueField="id"
         onChange={(network: Network) => {
-          this.props.onChange({ nic, network });
+          this.props.onChange({
+            nic,
+            network,
+            additionalProviderProperties:
+              selectedNetwork?.targetAdditionalProviderProperties,
+          });
         }}
       />
     );
@@ -244,10 +295,46 @@ class WizardNetworks extends React.Component<Props> {
             nic,
             network: selectedNetwork.targetNetwork!,
             securityGroups: selectedSecGroups,
+            additionalProviderProperties:
+              selectedNetwork.targetAdditionalProviderProperties,
           });
         }}
       />
     ) : null;
+  }
+
+  renderPropertiesFields(
+    selectedNetwork: NetworkMap | null | undefined,
+    nic: NicType,
+  ) {
+    const propertyFields = this.props.propertyFields || [];
+    const properties = selectedNetwork?.targetAdditionalProviderProperties;
+    if (
+      !this.isAdvanced() ||
+      (!propertyFields.length && !Object.keys(properties || {}).length)
+    ) {
+      return null;
+    }
+    return (
+      <MappingPropertiesFields
+        fields={propertyFields}
+        properties={properties}
+        layout={this.props.layout}
+        disabled={!selectedNetwork?.targetNetwork}
+        onChange={newProperties => {
+          if (!selectedNetwork?.targetNetwork) {
+            return;
+          }
+          this.props.onChange({
+            nic,
+            network: selectedNetwork.targetNetwork,
+            securityGroups: selectedNetwork.targetSecurityGroups || undefined,
+            portKey: selectedNetwork.targetPortKey,
+            additionalProviderProperties: newProperties,
+          });
+        }}
+      />
+    );
   }
 
   // renderPortKeysDropdown(selectedNetwork: NetworkMap | null | undefined, nic: NicType) {
@@ -304,6 +391,7 @@ class WizardNetworks extends React.Component<Props> {
 
     return (
       <NicsWrapper>
+        {this.renderPropertiesToggle()}
         {nics.map(nic => {
           const connectedToInstances = this.props.instancesDetails
             .filter(i => {
@@ -327,9 +415,6 @@ class WizardNetworks extends React.Component<Props> {
           const selectedNetwork = this.props.selectedNetworks?.find(
             n => n.sourceNic.network_name === nic.network_name,
           );
-          const propertiesLines = getMappingPropertiesLines(
-            selectedNetwork?.targetAdditionalProviderProperties,
-          );
           return (
             <Nic key={nic.id}>
               <NetworkImage />
@@ -346,11 +431,7 @@ class WizardNetworks extends React.Component<Props> {
                 {this.renderNetworksDropdown(selectedNetwork, nic)}
                 {this.renderSecGroupsDropdown(selectedNetwork, nic)}
                 {/* {this.renderPortKeysDropdown(selectedNetwork, nic)} */}
-                {propertiesLines.length ? (
-                  <MappingProperties>
-                    {propertiesLines.join(", ")}
-                  </MappingProperties>
-                ) : null}
+                {this.renderPropertiesFields(selectedNetwork, nic)}
               </Dropdowns>
             </Nic>
           );

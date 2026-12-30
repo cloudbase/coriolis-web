@@ -22,6 +22,10 @@ import { providerTypes } from "@src/constants";
 import { OptionsSchemaPlugin } from "@src/plugins";
 import type { OptionValues } from "@src/@types/Endpoint";
 import type { Field } from "@src/@types/Field";
+import {
+  getMappingPropertyFields,
+  MappingPropertyField,
+} from "@src/@types/Network";
 import type { Providers, ProviderTypes } from "@src/@types/Providers";
 import ObjectUtils from "@src/utils/ObjectUtils";
 import regionStore from "./RegionStore";
@@ -122,6 +126,12 @@ class ProviderStore {
   @observable destinationSchema: Field[] = [];
 
   @observable destinationSchemaLoading = false;
+
+  // The storage / network mapping properties which users can select, as
+  // described by the destination provider.
+  @observable storageMappingPropertyFields: MappingPropertyField[] = [];
+
+  @observable networkMappingPropertyFields: MappingPropertyField[] = [];
 
   @observable destinationOptions: OptionValues[] = [];
 
@@ -279,10 +289,32 @@ class ProviderStore {
         requiresWindowsImage,
       });
       this.loadOptionsSchemaSuccess(fields, optionsType, isValid());
+      if (optionsType === "destination") {
+        await this.loadMappingPropertyFields(providerName, isValid);
+      }
       return fields;
     } finally {
       this.loadOptionsSchemaDone(optionsType, isValid());
     }
+  }
+
+  async loadMappingPropertyFields(
+    providerName: ProviderTypes,
+    isValid: () => boolean,
+  ) {
+    const schemas =
+      await ProviderSource.loadMappingPropertiesSchemas(providerName);
+    if (!isValid()) {
+      return;
+    }
+    runInAction(() => {
+      this.storageMappingPropertyFields = getMappingPropertyFields(
+        schemas.storage,
+      );
+      this.networkMappingPropertyFields = getMappingPropertyFields(
+        schemas.network,
+      );
+    });
   }
 
   @action loadOptionsSchemaSuccess(

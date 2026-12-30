@@ -585,6 +585,9 @@ class WizardPageContent extends React.Component<Props, State> {
               this.props.instanceStore.loadingInstancesDetails
             }
             onChange={this.props.onNetworkChange}
+            propertyFields={
+              this.props.providerStore.networkMappingPropertyFields
+            }
           />
         );
         break;
@@ -597,6 +600,9 @@ class WizardPageContent extends React.Component<Props, State> {
             instancesDetails={this.props.instanceStore.instancesDetails}
             storageMap={this.props.storageMap}
             onChange={this.props.onStorageChange}
+            propertyFields={
+              this.props.providerStore.storageMappingPropertyFields
+            }
             defaultStorage={getDefaultStorage()}
             onDefaultStorageChange={this.props.onDefaultStorageChange}
             defaultStorageLayout="page"

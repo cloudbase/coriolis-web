@@ -29,7 +29,10 @@ import backendImage from "./images/backend.svg";
 import diskImage from "./images/disk.svg";
 import bigStorageImage from "./images/storage-big.svg";
 
-import { getMappingPropertiesLines } from "@src/@types/Network";
+import MappingPropertiesFields, {
+  MappingPropertiesToggle,
+} from "@src/components/modules/WizardModule/MappingPropertiesFields";
+import type { MappingPropertyField } from "@src/@types/Network";
 import type { StorageBackend, StorageMap } from "@src/@types/Endpoint";
 
 const Wrapper = styled.div<any>`
@@ -108,12 +111,6 @@ const Dropdowns = styled.div<any>`
       margin-bottom: 0;
     }
   }
-`;
-const MappingProperties = styled.div<any>`
-  font-size: 12px;
-  color: ${ThemePalette.grayscale[5]};
-  margin-top: -12px;
-  word-break: break-word;
 `;
 const DefaultDropdowns = styled.div<any>`
   display: flex;
@@ -198,12 +195,54 @@ export type Props = {
     busType?: string | null,
   ) => void;
   onChange: (newMapping: StorageMap) => void;
+  // The storage mapping properties supported by the destination provider.
+  propertyFields?: MappingPropertyField[];
   onScrollableRef?: (ref: HTMLElement) => void;
   style?: any;
   titleWidth?: number;
 };
+type State = {
+  // `null` until the user toggles the mode, in which case the "Advanced"
+  // mode is used only if some mappings already have properties.
+  advanced: boolean | null;
+};
 @observer
-class WizardStorage extends React.Component<Props> {
+class WizardStorage extends React.Component<Props, State> {
+  state: State = {
+    advanced: null,
+  };
+
+  hasMappingProperties() {
+    return Boolean(
+      this.props.storageMap?.some(
+        m => Object.keys(m.targetAdditionalProviderProperties || {}).length,
+      ),
+    );
+  }
+
+  isAdvanced() {
+    return this.state.advanced ?? this.hasMappingProperties();
+  }
+
+  renderPropertiesToggle() {
+    if (
+      getDisks(this.props.instancesDetails, "disk", this.props.storageMap)
+        .length === 0 ||
+      this.props.storageBackends.length === 0 ||
+      (!this.props.propertyFields?.length && !this.hasMappingProperties())
+    ) {
+      return null;
+    }
+    return (
+      <MappingPropertiesToggle
+        advanced={this.isAdvanced()}
+        onChange={advanced => {
+          this.setState({ advanced });
+        }}
+      />
+    );
+  }
+
   renderNoStorage() {
     return (
       <NoStorageMessage>
@@ -232,18 +271,28 @@ class WizardStorage extends React.Component<Props> {
 
   renderStorageDropdown(opts: {
     storageItems: Array<StorageBackend>;
-    selectedItem: StorageBackend | null | undefined;
+    selectedMapping: StorageMap | null | undefined;
     disk: Disk;
     type: "backend" | "disk";
   }) {
-    const { storageItems, selectedItem, disk, type } = opts;
+    const { storageItems, selectedMapping, disk, type } = opts;
+    const selectedItem = selectedMapping?.target;
+    const handleChange = (item: StorageBackend) => {
+      this.props.onChange({
+        source: disk,
+        target: item,
+        type,
+        targetAdditionalProviderProperties:
+          selectedMapping?.targetAdditionalProviderProperties,
+      });
+    };
     return storageItems.length > 10 ? (
       <AutocompleteDropdown
         width={ThemeProps.inputSizes.large.width}
         selectedItem={selectedItem}
         items={storageItems}
         onChange={(item: StorageBackend) => {
-          this.props.onChange({ source: disk, target: item, type });
+          handleChange(item);
         }}
         labelField="name"
         valueField="id"
@@ -259,7 +308,44 @@ class WizardStorage extends React.Component<Props> {
         labelField="name"
         valueField="id"
         onChange={(item: StorageBackend) => {
-          this.props.onChange({ source: disk, target: item, type });
+          handleChange(item);
+        }}
+      />
+    );
+  }
+
+  renderPropertiesFields(
+    selectedMapping: StorageMap | null | undefined,
+    disk: Disk,
+    type: "backend" | "disk",
+  ) {
+    const propertyFields = this.props.propertyFields || [];
+    const properties = selectedMapping?.targetAdditionalProviderProperties;
+    if (
+      !this.isAdvanced() ||
+      (!propertyFields.length && !Object.keys(properties || {}).length)
+    ) {
+      return null;
+    }
+    // NOTE: the mappings without a target storage are not sent, so their
+    // properties can only be set once a target storage is selected.
+    const hasTarget = selectedMapping?.target?.id != null;
+    return (
+      <MappingPropertiesFields
+        fields={propertyFields}
+        properties={properties}
+        layout={this.props.defaultStorageLayout}
+        disabled={!hasTarget}
+        onChange={newProperties => {
+          if (!selectedMapping || !hasTarget) {
+            return;
+          }
+          this.props.onChange({
+            ...selectedMapping,
+            source: disk,
+            type,
+            targetAdditionalProviderProperties: newProperties,
+          });
         }}
       />
     );
@@ -344,9 +430,6 @@ class WizardStorage extends React.Component<Props> {
                 s.type === type &&
                 String(s.source[diskFieldName]) === String(disk[diskFieldName]),
             );
-            const propertiesLines = getMappingPropertiesLines(
-              selectedStorageMapping?.targetAdditionalProviderProperties,
-            );
             const diskNameParsed = parseDiskName(disk[diskFieldName]);
             return (
               <StorageItem key={disk[diskFieldName]}>
@@ -372,16 +455,16 @@ class WizardStorage extends React.Component<Props> {
                     <>
                       {this.renderStorageDropdown({
                         storageItems,
-                        selectedItem: selectedStorageMapping?.target,
+                        selectedMapping: selectedStorageMapping,
                         disk,
                         type,
                       })}
                       {/* {this.renderBusTypeDropdown(selectedStorageMapping)} */}
-                      {propertiesLines.length ? (
-                        <MappingProperties>
-                          {propertiesLines.join(", ")}
-                        </MappingProperties>
-                      ) : null}
+                      {this.renderPropertiesFields(
+                        selectedStorageMapping,
+                        disk,
+                        type,
+                      )}
                     </>
                   )}
                 </Dropdowns>
@@ -503,6 +586,7 @@ class WizardStorage extends React.Component<Props> {
           this.renderLoading()
         ) : (
           <Mapping>
+            {this.renderPropertiesToggle()}
             {this.renderDefaultStorage()}
             {this.renderBackendMapping()}
             {this.renderDiskMapping()}
