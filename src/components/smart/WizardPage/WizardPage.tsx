@@ -451,6 +451,8 @@ class WizardPage extends React.Component<Props, State> {
       targetNetwork: changeObject.network,
       targetSecurityGroups: changeObject.securityGroups,
       targetPortKey: changeObject.portKey,
+      targetAdditionalProviderProperties:
+        changeObject.additionalProviderProperties,
     });
     wizardStore.updateUrlState();
   }

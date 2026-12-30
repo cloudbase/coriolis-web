@@ -91,6 +91,23 @@ class ProviderSource {
     }
   }
 
+  async loadMappingPropertiesSchemas(
+    providerName: ProviderTypes,
+  ): Promise<{ storage: any; network: any }> {
+    const url = `${configLoader.config.servicesUrls.coriolis}/${Api.projectId}/providers/${providerName}/schemas/${providerTypes.TARGET_TRANSFER}`;
+    try {
+      const response = await Api.send({ url, cache: true, quietError: true });
+      const schemas = response?.data?.schemas;
+      return {
+        storage: schemas?.storage_mapping_properties_schema || null,
+        network: schemas?.network_mapping_properties_schema || null,
+      };
+    } catch (err) {
+      console.error(err);
+      return { storage: null, network: null };
+    }
+  }
+
   async getOptionsValues(opts: {
     optionsType: "source" | "destination";
     endpointId: string;

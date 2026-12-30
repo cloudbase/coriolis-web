@@ -30,14 +30,88 @@ export type Network = {
   port_keys?: string[];
 };
 
+// Provider-specific mapping properties (e.g. `nic_model` or `disk_bus`),
+// sent as the `additional_provider_properties` of a network / storage mapping.
+// The supported keys and values are defined by the destination provider.
+export type MappingAdditionalProviderProperties = { [prop: string]: any };
+
+// A mapping property which users can select, along with its allowed values.
+export type MappingPropertyField = { name: string; values: string[] };
+
+// Returns the selectable properties described by a destination provider's
+// storage / network mapping properties schema. Only the properties with a
+// list of allowed values are selectable.
+export const getMappingPropertyFields = (
+  schema: any,
+): MappingPropertyField[] => {
+  let parsedSchema = schema;
+  if (typeof parsedSchema === "string") {
+    try {
+      parsedSchema = JSON.parse(parsedSchema);
+    } catch (err) {
+      return [];
+    }
+  }
+  const properties = parsedSchema?.properties;
+  if (!properties || typeof properties !== "object") {
+    return [];
+  }
+  return Object.keys(properties)
+    .filter(name => Array.isArray(properties[name]?.enum))
+    .map(name => ({
+      name,
+      values: properties[name].enum.map((value: any) => String(value)),
+    }));
+};
+
+// Returns the `key: value` lines used to display a mapping's properties.
+export const getMappingPropertiesLines = (
+  properties: MappingAdditionalProviderProperties | null | undefined,
+): string[] =>
+  Object.entries(properties || {}).map(
+    ([key, value]) =>
+      `${key}: ${
+        value !== null && typeof value === "object"
+          ? JSON.stringify(value)
+          : String(value)
+      }`,
+  );
+
 export type NetworkMap = {
   sourceNic: Nic;
   targetNetwork: Network | null;
   targetSecurityGroups?: SecurityGroup[] | null;
   targetPortKey?: string | null;
+  targetAdditionalProviderProperties?: MappingAdditionalProviderProperties | null;
 };
 
 export const NetworkUtils = {
+  getNetworkMapDestination: (mapping: any): string | null => {
+    if (mapping == null) {
+      return null;
+    }
+    if (typeof mapping !== "object") {
+      return String(mapping);
+    }
+    const destination = mapping.destination ?? mapping.id;
+    return destination != null ? String(destination) : null;
+  },
+
+  getNetworkMapProperties: (
+    mapping: any,
+  ): MappingAdditionalProviderProperties | null => {
+    const properties = mapping?.additional_provider_properties;
+    if (
+      !properties ||
+      typeof properties !== "object" ||
+      Array.isArray(properties) ||
+      !Object.keys(properties).length
+    ) {
+      return null;
+    }
+    return { ...properties };
+  },
+
   getPortKeyNetworkId: (
     networks: Network[],
     id: string,

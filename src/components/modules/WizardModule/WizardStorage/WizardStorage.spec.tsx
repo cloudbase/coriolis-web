@@ -24,6 +24,8 @@ import WizardStorage from "./";
 
 import type { Disk, Instance } from "@src/@types/Instance";
 
+jest.mock("@src/plugins/default/ContentPlugin", () => jest.fn(() => null));
+
 const CONNECTED_TO = `Connected to ${
   INSTANCE_MOCK.name
 } (${InstanceUtils.shortenId(INSTANCE_MOCK.instance_name!)})`;
@@ -180,5 +182,27 @@ describe("WizardStorage", () => {
     expect(getByText("my-...-name (1 KiB)").getAttribute("title")).toBe(
       "my-very-long-disk-name",
     );
+  });
+
+  it("displays the selected storage mapping properties", () => {
+    const { getByText } = render(
+      <WizardStorage
+        {...defaultProps}
+        instancesDetails={[instanceWith([diskMock({ id: "disk-1" })])]}
+        storageMap={[
+          {
+            type: "disk",
+            source: {
+              id: "disk-1",
+              storage_backend_identifier: "disk-storage-backend-identifier",
+            },
+            target: STORAGE_BACKEND_MOCK,
+            targetAdditionalProviderProperties: { disk_bus: "sata" },
+          } as any,
+        ]}
+      />,
+    );
+
+    expect(getByText("disk_bus: sata")).toBeTruthy();
   });
 });

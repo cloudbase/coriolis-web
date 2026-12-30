@@ -20,6 +20,8 @@ import { NETWORK_MOCK } from "@tests/mocks/NetworksMock";
 
 import WizardNetworks from "./";
 
+jest.mock("@src/plugins/default/ContentPlugin", () => jest.fn(() => null));
+
 describe("WizardNetworks", () => {
   let defaultProps: WizardNetworks["props"];
 
@@ -36,5 +38,22 @@ describe("WizardNetworks", () => {
   it("renders without crashing", () => {
     const { getByText } = render(<WizardNetworks {...defaultProps} />);
     expect(getByText(NETWORK_MOCK.name)).toBeTruthy();
+  });
+
+  it("displays the selected mapping properties", () => {
+    const { getByText } = render(
+      <WizardNetworks
+        {...defaultProps}
+        selectedNetworks={[
+          {
+            sourceNic: INSTANCE_MOCK.devices.nics[0],
+            targetNetwork: NETWORK_MOCK,
+            targetAdditionalProviderProperties: { nic_model: "virtio" },
+          },
+        ]}
+      />,
+    );
+
+    expect(getByText("nic_model: virtio")).toBeTruthy();
   });
 });

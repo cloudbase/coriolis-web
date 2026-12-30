@@ -316,7 +316,7 @@ export default class OptionsSchemaParserBase {
       networkMappings.find(nm => nm.targetNetwork!.security_groups),
     );
     networkMappings.forEach(mapping => {
-      let target;
+      let target: any;
       if (hasSecurityGroups) {
         target = {
           id: mapping.targetNetwork!.id,
@@ -330,6 +330,15 @@ export default class OptionsSchemaParserBase {
         target = `${mapping.targetNetwork!.id}:${mapping.targetPortKey}`;
       } else {
         target = mapping.targetNetwork!.id;
+      }
+      // NOTE: keep any provider-specific properties of the mapping (which may
+      // have been set through the API or the CLI), using the object form.
+      const properties = mapping.targetAdditionalProviderProperties;
+      if (properties && Object.keys(properties).length) {
+        if (typeof target === "string") {
+          target = { destination: target };
+        }
+        target.additional_provider_properties = { ...properties };
       }
       payload[mapping.sourceNic.network_name] = target;
     });
@@ -372,6 +381,13 @@ export default class OptionsSchemaParserBase {
         }
         return destination;
       };
+      // NOTE: keep any provider-specific properties of the mapping (which may
+      // have been set through the API or the CLI).
+      const properties = mapping.targetAdditionalProviderProperties;
+      const propertiesPayload =
+        properties && Object.keys(properties).length
+          ? { additional_provider_properties: { ...properties } }
+          : {};
 
       if (mapping.type === "backend") {
         if (!payload.backend_mappings) {
@@ -380,6 +396,7 @@ export default class OptionsSchemaParserBase {
         payload.backend_mappings.push({
           source: mapping.source.storage_backend_identifier,
           destination: getDestination(),
+          ...propertiesPayload,
         });
       } else {
         if (!payload.disk_mappings) {
@@ -388,6 +405,7 @@ export default class OptionsSchemaParserBase {
         payload.disk_mappings.push({
           disk_id: mapping.source.id.toString(),
           destination: getDestination(),
+          ...propertiesPayload,
         });
       }
     });

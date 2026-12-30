@@ -24,7 +24,11 @@ import {
   TransferNetworkMap,
 } from "@src/@types/MainItem";
 import { MinionPool } from "@src/@types/MinionPool";
-import { Network, NetworkUtils } from "@src/@types/Network";
+import {
+  Network,
+  NetworkUtils,
+  getMappingPropertiesLines,
+} from "@src/@types/Network";
 import { ThemePalette, ThemeProps } from "@src/components/Theme";
 import Arrow from "@src/components/ui/Arrow";
 
@@ -345,6 +349,11 @@ class TransferDetailsTable extends React.Component<Props, State> {
       ) {
         destinationBody = ["Waiting for migration to finish"];
       }
+      destinationBody = destinationBody.concat(
+        getMappingPropertiesLines(
+          NetworkUtils.getNetworkMapProperties(mappedDisk),
+        ),
+      );
 
       rows.push(
         this.renderRow({
@@ -398,11 +407,15 @@ class TransferDetailsTable extends React.Component<Props, State> {
         const destNetMapObj = destinationNetworkMap[nic.network_name];
         const portKeyInfo = NetworkUtils.getPortKeyNetworkId(
           this.props.networks || [],
-          destNetMapObj as any,
+          NetworkUtils.getNetworkMapDestination(destNetMapObj) || "",
         );
-        const destinationNetworkId = isNetworkMapSecurityGroups(destNetMapObj)
-          ? destNetMapObj.id
-          : portKeyInfo.id;
+        // NOTE: the `{ id, security_groups }` form holds a plain network ID,
+        // while the `destination` of the object form may hold a port key.
+        const destinationNetworkId =
+          isNetworkMapSecurityGroups(destNetMapObj) &&
+          (destNetMapObj as any).destination == null
+            ? destNetMapObj.id
+            : portKeyInfo.id;
         const destinationNetwork = this.props.networks?.find(
           n => n.id === destinationNetworkId,
         );
@@ -453,6 +466,11 @@ class TransferDetailsTable extends React.Component<Props, State> {
         ) {
           destinationBody = ["Waiting for migration to finish"];
         }
+        destinationBody = destinationBody.concat(
+          getMappingPropertiesLines(
+            NetworkUtils.getNetworkMapProperties(destNetMapObj),
+          ),
+        );
 
         rows.push(
           this.renderRow({
